@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      AHK_VERSION: "2.0.19"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download AutoHotkey v2
+        shell: pwsh
+        run: |
+          $url = "https://github.com/AutoHotkey/AutoHotkey/releases/download/v$env:AHK_VERSION/AutoHotkey_$env:AHK_VERSION.zip"
+          Invoke-WebRequest $url -OutFile ahk.zip
+          Expand-Archive ahk.zip -DestinationPath ahk
+
+      # Load the script without running it. Warnings are printed instead of
+      # shown in a dialog, and any warning or load error fails the step.
+      - name: Validate script
+        shell: pwsh
+        run: |
+          (Get-Content Auto_Flow.ahk) -replace '^#Warn$', '#Warn All, StdOut' | Set-Content _validate.ahk
+          $out = & ahk\AutoHotkey64.exe /ErrorStdOut /validate _validate.ahk 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0 -or $out -match 'Warning|Error') { exit 1 }
+
+      # Exit code = number of failed checks
+      - name: Unit tests
+        shell: pwsh
+        run: |
+          & ahk\AutoHotkey64.exe /ErrorStdOut tests\RunTests.ahk 2>&1 | Out-Host
+          exit $LASTEXITCODE
