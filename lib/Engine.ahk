@@ -31,13 +31,13 @@ StartAuto(*) {
 
 RunActions() {
     ; Work on a snapshot: editing the list while it runs cannot break the run.
-    list := CloneActions()
-    RunState.labels   := BuildLabelMap(list)
-    RunState.rowCount := list.Length
-    cfg      := ReadRunSettings()
-    runCount := 0
-    CreateOSD()
     try {
+        list := CloneActions()
+        RunState.labels   := BuildLabelMap(list)
+        RunState.rowCount := list.Length
+        cfg      := ReadRunSettings()
+        runCount := 0
+        CreateOSD()
         if (RunState.minimized)
             RunSleep(400)                       ; let the previous window take focus
         while (RunState.active) {
@@ -80,7 +80,6 @@ FinishRun() {
     RunState.active := false
     RunState.paused := false
     RunState.jump   := 0
-    RunState.busy   := false
     DestroyOSD()
     SetStatus("STOPPED")
     try UI.List.Modify(0, "-Select")
@@ -88,6 +87,7 @@ FinishRun() {
         RunState.minimized := false
         try UI.Main.Restore()
     }
+    RunState.busy := false              ; last: a new run must not start before cleanup is done
 }
 
 ; Execute one action: look up its definition, expand $variables, run it.

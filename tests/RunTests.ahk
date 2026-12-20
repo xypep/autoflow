@@ -125,6 +125,12 @@ RunAllTests() {
     T.True(CompareValues("abc", "==", "ABC"), "text == ignores case")
     T.True(CompareValues("abc", "!=", "abd"), "text !=")
     T.False(CompareValues(1, "??", 1), "unknown operator is false")
+    T.True(CompareValues("", "==", 0), "empty counts as 0 next to a number")
+    T.True(CompareValues(1, ">", ""), "number > empty")
+    T.False(CompareValues("", "==", "abc"), "empty is not equal to text")
+    T.Eq(KeyToSend("Sleep"), "Sleep", "Sleep is never sent as the Sleep key")
+    T.Eq(KeyToSend("Home"), "{Home}", "key names are still sent as keys")
+    T.False(Actions.Get("Run PowerShell").expand, "Run PowerShell does not expand $variables")
     T.True(IsCompareOp(">="), "IsCompareOp")
     T.False(IsCompareOp("=>"), "IsCompareOp rejects")
 

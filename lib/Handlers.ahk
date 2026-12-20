@@ -115,23 +115,31 @@ RegionAvgColor(x, y, w, h) {
     NumPut("UInt", 40, "Int", w, "Int", -h, "UShort", 1, "UShort", 32, bi)
     hBmp := DllCall("CreateDIBSection", "Ptr", hMem, "Ptr", bi, "UInt", 0,
         "Ptr*", &pBits := 0, "Ptr", 0, "UInt", 0, "Ptr")
-    hOld := DllCall("SelectObject", "Ptr", hMem, "Ptr", hBmp, "Ptr")
-    DllCall("BitBlt", "Ptr", hMem, "Int", 0, "Int", 0, "Int", w, "Int", h,
-        "Ptr", hScreen, "Int", x, "Int", y, "UInt", 0x00CC0020)   ; SRCCOPY
+    hOld := 0
+    try {
+        if (!hBmp || !pBits)
+            throw OSError("CreateDIBSection failed")
+        hOld := DllCall("SelectObject", "Ptr", hMem, "Ptr", hBmp, "Ptr")
+        DllCall("BitBlt", "Ptr", hMem, "Int", 0, "Int", 0, "Int", w, "Int", h,
+            "Ptr", hScreen, "Int", x, "Int", y, "UInt", 0x00CC0020)   ; SRCCOPY
 
-    r := 0, g := 0, b := 0, n := w * h
-    loop n {
-        px := NumGet(pBits, (A_Index - 1) * 4, "UInt")   ; 0xAARRGGBB
-        r += (px >> 16) & 0xFF
-        g += (px >> 8)  & 0xFF
-        b +=  px        & 0xFF
+        r := 0, g := 0, b := 0, n := w * h
+        loop n {
+            px := NumGet(pBits, (A_Index - 1) * 4, "UInt")   ; 0xAARRGGBB
+            r += (px >> 16) & 0xFF
+            g += (px >> 8)  & 0xFF
+            b +=  px        & 0xFF
+        }
+        return (Round(r / n) << 16) | (Round(g / n) << 8) | Round(b / n)
+    } finally {
+        ; Always release the GDI objects, also when the grab fails
+        if (hOld)
+            DllCall("SelectObject", "Ptr", hMem, "Ptr", hOld)
+        if (hBmp)
+            DllCall("DeleteObject", "Ptr", hBmp)
+        DllCall("DeleteDC", "Ptr", hMem)
+        DllCall("ReleaseDC", "Ptr", 0, "Ptr", hScreen)
     }
-
-    DllCall("SelectObject", "Ptr", hMem, "Ptr", hOld)
-    DllCall("DeleteObject", "Ptr", hBmp)
-    DllCall("DeleteDC", "Ptr", hMem)
-    DllCall("ReleaseDC", "Ptr", 0, "Ptr", hScreen)
-    return (Round(r / n) << 16) | (Round(g / n) << 8) | Round(b / n)
 }
 
 ; Search every monitor and click the CENTER of the match
@@ -221,11 +229,13 @@ DoKillProcess(value) {
         return
     SplitPath(value, &exeName)
     target := (exeName != "") ? exeName : value
-    loop 50 {                                       ; hard cap — never spin forever
+    loop 20 {                                       ; hard cap — never spin forever
         pid := ProcessExist(target)
         if (!pid || !ProcessClose(pid))
             break
         ProcessWaitClose(pid, 1)
+        if (!RunState.active)                       ; F8 pressed while closing instances
+            break
     }
 }
 

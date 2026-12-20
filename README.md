@@ -151,13 +151,13 @@ Mouse buttons still held by **Hold Left / Hold Right** are released automaticall
 | 🖱️ Var: Mouse Pos | `xName \| yName` | Stores the current mouse position |
 | 🪟 Var: Win Title | `name` | Stores the active window's title |
 
-**Reading variables.** `$name` is replaced by the variable's value in the value of **every** action, for example `Type Text` `Hello $user`, `Left Click` `$mx $my`, `Wait (ms)` `$pause`, `Repeat Key` `F5 | $n`.
+**Reading variables.** `$name` is replaced by the variable's value in the value of every action except **Run PowerShell**, for example `Type Text` `Hello $user`, `Left Click` `$mx $my`, `Wait (ms)` `$pause`, `Repeat Key` `F5 | $n`.
 
 - The only field that is never expanded is the variable **name** of a Var action or Jump If. Their other fields are expanded: Set value, Add/Sub amount, Set If check and new value, Random min and max, Jump If value and target.
 - Unknown names are left as they are, so text like `$5` survives.
-- **PowerShell caveat:** a PowerShell `$variable` with the same name as a Key Flow variable is replaced before the command runs. Use different names.
+- **Run PowerShell is not expanded.** `$name` is PowerShell's own variable syntax, and inserting variable content (for example clipboard text) into a command line would be an injection risk.
 
-**Comparisons** (Set If, Jump If) use `== != > < >= <=`. They compare numerically when both sides are numbers, otherwise as case-insensitive text. A variable that was never set counts as `0`.
+**Comparisons** (Set If, Jump If) use `== != > < >= <=`. They compare numerically when both sides are numbers, otherwise as case-insensitive text. A variable that was never set, or is empty, counts as `0` next to a number.
 
 ### Flow
 

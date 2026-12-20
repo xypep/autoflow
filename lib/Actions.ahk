@@ -223,9 +223,11 @@ RegisterActions() {
         hint: "Format:  title | message     e.g.  Key Flow | Step done!     Pick the sound in the edit dialog.  $varname works in both fields.",
         display: DisplayNotification,
         run: (a, v) => DoNotification(v) })
-    A.Define({ id: "Run PowerShell", icon: "📜", browse: "ps1", danger: true,
+    ; expand: false — "$name" is PowerShell's own variable syntax, and pasting
+    ; e.g. clipboard text into a command line would be an injection risk.
+    A.Define({ id: "Run PowerShell", icon: "📜", browse: "ps1", danger: true, expand: false,
         presets: ["ipconfig /flushdns", "Start-Sleep -Seconds 5", "Get-Process | Out-File C:\procs.txt", "wsl --shutdown"],
-        hint: "Type any PowerShell command or a full path to a .ps1 script (📂 to browse).  Runs hidden in the background.",
+        hint: "Type any PowerShell command or a full path to a .ps1 script (📂 to browse).  Runs hidden in the background.  $variables are not replaced here.",
         run: (a, v) => DoRunPowerShell(v) })
     A.Define({ id: "Open URL", icon: "🌐", presets: ["https://", "www."],
         hint: "Enter a URL — both https://example.com and www.example.com are supported.",

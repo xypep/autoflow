@@ -86,7 +86,9 @@ KeyToSend(name, mods := "") {
         return mods "{" friendly[name] "}"
     if (StrLen(name) = 1)
         return mods (InStr("!+^#{}", name) ? "{" name "}" : name)
-    if (GetKeyName(name) != "")          ; a real key name such as Up, F5, NumpadEnter
+    ; A real key name such as Up, F5, NumpadEnter. "Sleep" is left out on
+    ; purpose: {Sleep} would suspend the PC, so that word is sent as text.
+    if (name != "Sleep" && GetKeyName(name) != "")
         return mods "{" name "}"
     return mods name
 }
@@ -133,7 +135,12 @@ VarName(s) => LTrim(Trim(s), "$")
 
 ; Compare two values with one of  == != > < >= <=
 ; Numeric when both sides are numbers, otherwise case-insensitive text.
+; An empty value next to a number counts as 0 (e.g. a counter that is still empty).
 CompareValues(a, op, b) {
+    if (a = "" && IsNumber(b))
+        a := 0
+    else if (b = "" && IsNumber(a))
+        b := 0
     if (IsNumber(a) && IsNumber(b))
         c := (Number(a) > Number(b)) - (Number(a) < Number(b))
     else

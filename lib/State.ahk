@@ -36,6 +36,7 @@ class Rec {
     static downX     := 0       ; left-button press position/time (click vs. drag)
     static downY     := 0
     static downTick  := 0
+    static wasDirty  := false   ; Doc.dirty before the recording started
 }
 
 ; --- Position capture + color picker ------------------------------------

@@ -8,6 +8,9 @@
 
 ; Turn a set of temporary hotkeys on or off.  bindings: Map(key → callback)
 SetPickerHotkeys(bindings, enable) {
+    ; Called from the Shift+Space hotkey this would otherwise inherit that
+    ; hotkey's #HotIf context and only work while Key Flow is the active window.
+    HotIf()
     for key, callback in bindings {
         if (enable)
             Hotkey(key, callback, "On")
@@ -21,7 +24,7 @@ SetPickerHotkeys(bindings, enable) {
 CaptureHotkeys() => Map("*LButton", OnCaptureClick, "*Escape", CancelCapture)
 
 StartCapture(*) {
-    if (Picker.capturing || Picker.picking)
+    if (Picker.capturing || Picker.picking || Rec.on)    ; the recorder owns the mouse hotkeys
         return
     Picker.capturing := true
     KeyWait("LButton")      ; the click on the Capture button itself must be over first
@@ -84,7 +87,7 @@ ResizePickRegion(hotkeyName) {
 }
 
 StartColorPick(*) {
-    if (Picker.capturing || Picker.picking)
+    if (Picker.capturing || Picker.picking || Rec.on)
         return
 
     ; Continue with the region size already in the value field, if any
@@ -143,7 +146,10 @@ OnColorClick(*) {
 
 ; Timer: redraw the magnifier next to the cursor
 ColorPickLoop() {
-    if (!Picker.picking)
+    ; Critical: a click or Escape must not interrupt a frame half-way and
+    ; destroy the magnifier underneath it - they wait until the frame is done.
+    Critical
+    if (!Picker.picking || !IsObject(Picker.zoomGui))
         return
     MouseGetPos(&mx, &my)
     size := Picker.CANVAS_SIZE, zoom := Picker.ZOOM_FACTOR

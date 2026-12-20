@@ -15,6 +15,9 @@ StartRecording(*) {
         StopRecording()
         return
     }
+    if (Picker.capturing || Picker.picking)     ; they use the same mouse hotkeys
+        return
+    Rec.wasDirty := Doc.dirty
     SaveSnapshot()                      ; one Ctrl+Z removes the whole recording
     Rec.on       := true
     Rec.firstRow := Doc.actions.Length + 1
@@ -28,6 +31,7 @@ StartRecording(*) {
     Rec.hook.KeyOpt("{All}", "N")
     Rec.hook.OnKeyDown := OnRecKeyDown
     Rec.hook.Start()
+    HotIf()                             ; global hotkeys, whatever thread started us
     for key, callback in RecorderHotkeys()
         Hotkey(key, callback, "On")
     RecTip("⏺ Recording  —  Click or type to capture.")
@@ -37,6 +41,7 @@ StopRecording() {
     if (!Rec.on)
         return
     Rec.on := false
+    HotIf()
     for key, _ in RecorderHotkeys()
         try Hotkey(key, "Off")
     if (IsObject(Rec.hook))
@@ -44,6 +49,10 @@ StopRecording() {
     Rec.hook := ""
     ToolTip(, , , 3)
     UI.Main.Show()
+    if (Doc.actions.Length < Rec.firstRow && Doc.undo.Length) {
+        Doc.undo.Pop()                  ; nothing recorded: no undo step, no "unsaved changes"
+        Doc.dirty := Rec.wasDirty
+    }
     ToolTip("✅ Recording stopped — " (Doc.actions.Length - Rec.firstRow + 1) " action(s) recorded.", , , 2)
     SetTimer(ClearCaptureTip, -2000)
 }
@@ -83,7 +92,11 @@ OnRecKeyDown(hook, vk, sc) {
 }
 
 OnRecLeftDown(*) {
-    MouseGetPos(&x, &y)
+    MouseGetPos(&x, &y, &win)
+    if (win = UI.Main.Hwnd) {           ; a click on Key Flow itself (e.g. the Record button)
+        Rec.downTick := 0
+        return
+    }
     Rec.downX := x, Rec.downY := y, Rec.downTick := A_TickCount
 }
 

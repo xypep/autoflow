@@ -35,6 +35,8 @@ CoordMode "Pixel", "Screen"
 #Include lib\Recorder.ahk
 #Include lib\Overlay.ahk
 
+A_MaxHotkeysPerInterval := 300      ; a fast mouse wheel in the color picker is not a runaway hotkey
+
 Actions.Init()
 BuildMainGui()
 OnExit(OnAppExit)
