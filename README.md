@@ -326,3 +326,7 @@ The script prints one line per failed check and a summary. The exit code is the 
 A GitHub Actions workflow in `.github/workflows/tests.yml` validates the main script and runs the tests on Windows.
 
 `tests\GuiSmoke.ahk` is a manual end-to-end check that is not part of CI. It opens the real window and drives it for about 20 seconds: every action type, editing, complete runs (loop, stop, pause, speed), capture, color picker and recorder. It moves the mouse, so leave the PC alone while it runs.
+
+## License
+
+[MIT](LICENSE)
