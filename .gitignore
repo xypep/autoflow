@@ -1,0 +1,14 @@
+# Windows
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+*.bak
+*.tmp
+
+# Compiled script
+*.exe
+
+# Scratch files written by the CI validation step
+_validate.ahk
