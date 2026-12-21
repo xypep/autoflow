@@ -4,6 +4,7 @@
 class Stub {
     static warnings := []
     static sent     := []
+    static settings := Map()
 }
 
 RunWarn(msg) => Stub.warnings.Push(msg)
@@ -15,7 +16,7 @@ SetOSDStatus(text) => 0
 SetStatus(state) => 0
 HighlightRow(row) => 0
 ReadRunSettings() => { maxRuns: 1, loopWait: 0, jitter: 0, speed: 1 }
-CurrentSettings() => Map()
+CurrentSettings() => Stub.settings
 ApplySettings(settings) => 0
 SaveSnapshot() => 0
 RebuildList() => 0

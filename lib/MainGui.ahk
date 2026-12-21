@@ -161,6 +161,7 @@ BuildMainGui() {
     UI.Type.Choose(Actions.MenuIndex("Press Key"))
     OnTypeChange()
     LoadExamples()
+    MarkSaved()
 
     g.OnEvent("Close", OnMainClose)
     g.Show("w1079 h666")
@@ -183,7 +184,7 @@ LoadExamples() {
 
 ; Ask before throwing away unsaved work. Returning true keeps the window open.
 OnMainClose(*) {
-    if (Doc.dirty && Doc.actions.Length > 0) {
+    if (HasUnsavedChanges() && Doc.actions.Length > 0) {
         answer := MsgBox("Save your changes before closing?", "Key Flow", "YesNoCancel Icon?")
         if (answer = "Cancel" || (answer = "Yes" && !SaveProfile()))
             return true

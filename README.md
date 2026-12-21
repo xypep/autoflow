@@ -57,7 +57,7 @@ If you start a run while the Key Flow window is active, it minimizes itself for 
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo | Key Flow window, except while typing in a text field |
 | `Esc` | Cancel capture, color pick, recording or row drag | While active |
 
-Pause and Stop take effect within about 50 ms, even in the middle of a long delay, `Wait (ms)` or `Wait for Color`. A paused delay continues with its remaining time.
+Pause and Stop take effect within about 50 ms, even in the middle of a long delay, `Wait (ms)` or `Wait for Color`. A paused delay or `Wait for Color` timeout continues with its remaining time.
 
 A sequence that itself sends `F6`, `F7` or `F8` does not trigger these hotkeys.
 
@@ -151,6 +151,8 @@ Mouse buttons still held by **Hold Left / Hold Right** are released automaticall
 | 🖱️ Var: Mouse Pos | `xName \| yName` | Stores the current mouse position |
 | 🪟 Var: Win Title | `name` | Stores the active window's title |
 
+**Variable names** may contain letters (A-Z), digits and `_`. Other names are rejected, because `$name` could not read them back.
+
 **Reading variables.** `$name` is replaced by the variable's value in the value of every action except **Run PowerShell**, for example `Type Text` `Hello $user`, `Left Click` `$mx $my`, `Wait (ms)` `$pause`, `Repeat Key` `F5 | $n`.
 
 - The only field that is never expanded is the variable **name** of a Var action or Jump If. Their other fields are expanded: Set value, Add/Sub amount, Set If check and new value, Random min and max, Jump If value and target.
@@ -228,9 +230,9 @@ Press `Esc` to stop. Recorded actions are appended to the list, and a single **U
 - **🗑️ Del** removes the selected row, **🧹 All** clears the list.
 - **Undo / Redo** keeps up to 50 steps.
 - Values are **validated** on Add and on Save. Bad coordinates, a wait like `2s`, an unknown operator and similar mistakes are rejected with a message. Values containing a `$variable` are checked at run time instead.
-- Closing the window with unsaved changes asks whether to save first.
+- Closing the window with unsaved changes to the list or the run settings asks whether to save first.
 
-At run time, a step that cannot be carried out (for example coordinates that turn out invalid after variable expansion) is **skipped and reported in a toast**. It is never executed "somewhere else". If an action fails with an error, the run stops and the toast names the row.
+At run time, a step that cannot be carried out (for example invalid coordinates or a count that uses a variable that was never set) is **skipped and reported in a toast**. It is never executed "somewhere else". If an action fails with an error, the run stops and the toast names the row.
 
 ---
 
@@ -255,7 +257,7 @@ Lines starting with `@` are run settings. Every other line is `type|delay|mods|v
 - Older files (v2, v1 and the original `§` format) still load.
 - Loading can be undone with `Ctrl+Z`.
 - A file that contains no actions leaves your current list untouched.
-- A profile that contains **Run PowerShell** or **Kill Process** actions lists them and asks for confirmation before it is loaded.
+- A profile that contains **Run PowerShell**, **Kill Process** or **Open Program** actions (other than the built-in app names such as `Notepad`) lists them and asks for confirmation before it is loaded.
 
 ---
 
@@ -265,7 +267,7 @@ Some actions can do real damage when a sequence misbehaves or runs in an endless
 
 - **🔫 Kill Process** force-closes every instance of a program without asking, so unsaved work is lost.
 - **📜 Run PowerShell** runs commands hidden with `-ExecutionPolicy Bypass`. Commands are passed with `-EncodedCommand`, so quotes in a command cannot change what is executed. The presets no longer contain shutdown, restart or process-killing commands.
-- **Profiles are programs.** Only load profiles you trust, and read the confirmation list when one contains PowerShell or Kill Process actions.
+- **Profiles are programs.** Only load profiles you trust, and read the confirmation list when one contains PowerShell, Kill Process or Open Program actions. `Open Program` accepts a full command line, so it can run anything.
 - **Clicks and keystrokes** go to whatever window is active.
 
 Built-in safeguards: `F8` stops within about 50 ms, held mouse buttons are released when a run ends, and the OSD and toasts are click-through, so they never intercept a click or take focus.
