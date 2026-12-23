@@ -32,13 +32,17 @@ SafeNum(val, default := 0) {
     return IsNumber(val) ? Number(val) : default
 }
 
-; First integer of a preset-style value: "3 ticks" → 3, "2000 ms" → 2000
-LeadingInt(val, default := 0) {
-    return RegExMatch(val, "^\s*(\d+)", &m) ? Integer(m[1]) : default
-}
-
 ; True when the value starts with a whole number ("250", "250 ms")
 HasLeadingInt(val) => RegExMatch(val, "^\s*\d+(\s|$)") > 0
+
+; Run-time count/duration: "3 ticks" → 3, "250ms" → 250, "2.0" (a computed
+; variable) → 2.  Returns "" for anything else, including negative numbers.
+ParseCount(val) {
+    val := Trim(val "")
+    if (IsNumber(val))
+        return (Number(val) >= 0) ? Round(Number(val)) : ""
+    return RegExMatch(val, "i)^(\d+)(ms|\s.*)$", &m) ? Integer(m[1]) : ""
+}
 
 ; --- Field parsing ------------------------------------------------------
 
@@ -132,6 +136,9 @@ ExpandVars(text, vars?) {
 
 ; Variable name field: tolerate a leading "$"
 VarName(s) => LTrim(Trim(s), "$")
+
+; Only names ExpandVars can read back: letters A-Z, digits and _
+IsVarName(s) => RegExMatch(VarName(s), "^\w+$") > 0
 
 ; Compare two values with one of  == != > < >= <=
 ; Numeric when both sides are numbers, otherwise case-insensitive text.

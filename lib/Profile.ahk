@@ -76,13 +76,13 @@ ParseLegacyLine(line) {
     return NewAction(Actions.Resolve(Trim(parts[1])), parts[4], parts[3], Max(0, SafeInt(parts[2], 0)))
 }
 
-; Human-readable list of the actions that can run commands or kill
-; processes ("" if there are none) — shown before a profile is loaded.
+; Human-readable list of the actions that can start programs, run commands or
+; kill processes ("" if there are none) — shown before a profile is loaded.
 DescribeRiskyActions(list) {
     lines := [], total := 0
     for i, a in list {
         def := Actions.Get(a.type)
-        if (!def || !def.danger)
+        if (!def || !Actions.IsRisky(def, a.value))
             continue
         total++
         if (lines.Length < 8)
@@ -94,6 +94,20 @@ DescribeRiskyActions(list) {
     if (total > lines.Length)
         text .= "…and " (total - lines.Length) " more`n"
     return text
+}
+
+; --- Unsaved changes ----------------------------------------------------
+
+; The run settings are compared with their last saved state, so typing a value
+; and changing it back does not count as a change.
+SettingsText() => SerializeProfile([], CurrentSettings())
+
+HasUnsavedChanges() => Doc.dirty || SettingsText() !== Doc.savedSettings
+
+; The list and the run settings now match what is on disk
+MarkSaved() {
+    Doc.dirty := false
+    Doc.savedSettings := SettingsText()
 }
 
 ; --- UI -----------------------------------------------------------------
@@ -117,7 +131,7 @@ SaveProfile(*) {
         MsgBox("Save failed: " e.Message, "Key Flow", "Icon!")
         return false
     }
-    Doc.dirty := false
+    MarkSaved()
     MsgBox("Profile saved!", "Key Flow", "Iconi")
     return true
 }
@@ -138,7 +152,7 @@ LoadProfile(*) {
         return
     }
     risky := DescribeRiskyActions(profile.actions)
-    if (risky != "" && MsgBox("This profile contains actions that run commands or force-close programs:`n`n"
+    if (risky != "" && MsgBox("This profile contains actions that start programs, run commands or force-close programs:`n`n"
             . risky "`nOnly load profiles you trust. Load it?", "Key Flow — check before loading", "YesNo Icon! Default2") != "Yes")
         return
 
@@ -146,6 +160,6 @@ LoadProfile(*) {
     Doc.actions := profile.actions
     RebuildList()
     ApplySettings(profile.settings)
-    Doc.dirty := false
+    MarkSaved()
     MsgBox("Loaded " Doc.actions.Length " actions.", "Key Flow", "Iconi")
 }

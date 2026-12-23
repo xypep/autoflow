@@ -6,6 +6,15 @@
 ; A handler that cannot do its job skips the step and says so with RunWarn()
 ; instead of guessing — a typo must never turn into a click somewhere else.
 
+; Count or duration of a step. Returns "" and reports it when the value is not
+; usable, e.g. because a $variable was never set.
+CountOrWarn(value, action) {
+    n := ParseCount(value)
+    if (n = "")
+        RunWarn(action " skipped — not a valid number: " value)
+    return n
+}
+
 ; --- Mouse --------------------------------------------------------------
 
 ; Click at "Current Position"/blank or "x y". clickOpt: "", "Right", "2", "Middle"
@@ -41,6 +50,12 @@ DoDrag(value) {
         RunWarn("Drag skipped — invalid coordinates: " value)
 }
 
+; direction: "Up" or "Down"
+DoScroll(direction, value) {
+    if ((n := CountOrWarn(value, "Scroll " direction)) != "")
+        Send("{Wheel" direction " " n "}")
+}
+
 ; Press or release a mouse button and remember it, so a stopped sequence
 ; never leaves a button stuck down (see ReleaseHeldButtons).
 HoldButton(button, down) {
@@ -64,12 +79,13 @@ ReleaseHeldButtons() {
 ; Format: x y | RRGGBB | w h | MODE | timeout ms | on timeout
 ; Only the first two fields are required.
 DoWaitForColor(value) {
-    p := SplitFields(value)
-    coords := (p.Length >= 2) ? ParseCoords(p[1]) : ""
-    if (!coords || !RegExMatch(p[2], "^[0-9A-Fa-f]{6}$")) {
-        RunWarn("Wait for Color skipped — invalid value: " value)
+    ; Checked again here: $variables are only known at run time
+    if (problem := ValidateWaitColor(value)) {
+        RunWarn("Wait for Color skipped — " problem)
         return
     }
+    p         := SplitFields(value)
+    coords    := ParseCoords(p[1])
     region    := (p.Length >= 3) ? ParseCoords(p[3]) : ""
     rW        := region ? Max(1, region[1]) : 1
     rH        := region ? Max(1, region[2]) : 1
@@ -79,11 +95,12 @@ DoWaitForColor(value) {
     target    := Integer("0x" p[2])
     x1 := coords[1] - rW // 2, y1 := coords[2] - rH // 2
 
-    deadline := A_TickCount + timeout
+    deadline     := A_TickCount + timeout
+    pausedBefore := RunState.pausedMs
     loop {
         if (ColorMatches(x1, y1, rW, rH, mode, target))
             return
-        if (A_TickCount >= deadline)
+        if (A_TickCount >= deadline + RunState.pausedMs - pausedBefore)   ; paused time does not count
             break
         if (!RunSleep(50))
             return                      ; stopped while waiting
@@ -152,10 +169,14 @@ DoFindImage(imgPath) {
     vx := SysGet(76), vy := SysGet(77)             ; virtual screen origin
     vw := SysGet(78), vh := SysGet(79)             ; and size (all monitors)
     try {
-        if (ImageSearch(&fx, &fy, vx, vy, vx + vw - 1, vy + vh - 1, imgPath)) {
-            ImageSize(imgPath, &iw, &ih)           ; ImageSearch returns the top-left corner
-            Click((fx + iw // 2) " " (fy + ih // 2))
-        }
+        found := ImageSearch(&fx, &fy, vx, vy, vx + vw - 1, vy + vh - 1, imgPath)
+    } catch as e {                                 ; unreadable image or failed screen grab
+        RunWarn("Find Image skipped — " e.Message ": " imgPath)
+        return
+    }
+    if (found) {
+        ImageSize(imgPath, &iw, &ih)               ; ImageSearch returns the top-left corner
+        Click((fx + iw // 2) " " (fy + ih // 2))
     }
 }
 
@@ -175,9 +196,17 @@ ImageSize(path, &w, &h) {
 
 ; --- System -------------------------------------------------------------
 
-DoVolume(key, amount) {
-    loop Max(0, amount)
-        Send(key)
+DoWait(value) {
+    if ((ms := CountOrWarn(value, "Wait (ms)")) != "")
+        RunSleep(ms)
+}
+
+; direction: "Up" or "Down"
+DoVolume(direction, value) {
+    if ((n := CountOrWarn(value, "Volume " direction)) = "")
+        return
+    loop n
+        Send("{Volume_" direction "}")
 }
 
 ; Format: title | message | sound    (sound optional → "notify")
@@ -326,10 +355,10 @@ DoVarWinTitle(raw) {
 ; key | count
 DoRepeatKey(value) {
     p := SplitFields(value, 2)
-    if (p.Length < 2)
+    if ((n := CountOrWarn(p.Length >= 2 ? p[2] : "", "Repeat Key")) = "")
         return
     keys := KeyToSend(p[1])
-    loop Max(0, SafeInt(p[2], 0)) {
+    loop n {
         if (!RunState.active)
             break
         Send(keys)

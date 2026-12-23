@@ -16,6 +16,7 @@ StartAuto(*) {
     RunState.busy   := true
     RunState.active := true
     RunState.paused := false
+    RunState.pausedMs := 0
     RunState.jump   := 0
     RunState.vars.Clear()
     SetStatus("RUNNING")
@@ -109,10 +110,12 @@ RunSleep(ms) {
     deadline := A_TickCount + ms
     while (RunState.active) {
         if (RunState.paused) {
-            remaining := deadline - A_TickCount
+            pauseStart := A_TickCount
             while (RunState.paused && RunState.active)
                 Sleep(50)
-            deadline := A_TickCount + remaining
+            pausedFor := A_TickCount - pauseStart
+            deadline += pausedFor
+            RunState.pausedMs += pausedFor      ; lets callers with their own deadline do the same
         }
         left := deadline - A_TickCount
         if (left <= 0)

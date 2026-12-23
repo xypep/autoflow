@@ -10,6 +10,7 @@ class RunState {
     static busy      := false   ; RunActions is executing (even while it winds down)
     static active    := false   ; the loop should keep going (false = stop requested)
     static paused    := false
+    static pausedMs  := 0       ; total time this run has spent paused
     static vars      := Map()   ; $variables of the current run
     static labels    := Map()   ; label name → row number (built once per run)
     static rowCount  := 0       ; number of rows in the running snapshot
@@ -24,7 +25,8 @@ class Doc {
     static actions := []        ; [{type, value, mods, delay}, ...]  type = action id
     static undo    := []
     static redo    := []
-    static dirty   := false     ; unsaved changes
+    static dirty   := false     ; unsaved changes to the list
+    static savedSettings := ""  ; run settings as last saved/loaded (see HasUnsavedChanges)
 }
 
 ; --- Macro recorder -----------------------------------------------------

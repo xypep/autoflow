@@ -17,7 +17,8 @@
 ;   expand      false = the handler receives the raw value (no $var expansion)
 ;   varWrite    true = first field is the variable the action writes
 ;   keepSpaces  true = leading/trailing spaces of the value are significant
-;   danger      true = can run commands / kill processes (confirmed on load)
+;   danger      true = can run commands / kill processes (confirmed on load),
+;               or (value) => true/false when it depends on the value
 ;   display     (value, mods) => text for the list's Value column
 ;   validate    (value) => "" or an error message
 ;   run         (action, value) => executes the action
@@ -107,6 +108,12 @@ class Actions {
         return fn(value, mods)
     }
 
+    ; Must this action be confirmed before a profile containing it is loaded?
+    static IsRisky(def, value) {
+        danger := def.danger
+        return IsObject(danger) ? danger(value) : danger
+    }
+
     ; "" when the value is acceptable, otherwise an error message
     static Validate(def, value) {
         if (def.auto)
@@ -181,9 +188,9 @@ RegisterActions() {
         validate: (v) => ParseCoords(v) ? "" : "Enter coordinates as  x y  (e.g. 960 540).",
         run: (a, v) => DoMoveMouse(v) })
     A.Define({ id: "Scroll Up", icon: "🔼", presets: ticks, validate: ValidateCount,
-        run: (a, v) => Send("{WheelUp " LeadingInt(v, 3) "}") })
+        run: (a, v) => DoScroll("Up", v) })
     A.Define({ id: "Scroll Down", icon: "🔽", presets: ticks, validate: ValidateCount,
-        run: (a, v) => Send("{WheelDown " LeadingInt(v, 3) "}") })
+        run: (a, v) => DoScroll("Down", v) })
 
     ; -------------------------------------------------------- TEXT & INPUT
     A.Category("TEXT & INPUT")
@@ -206,15 +213,18 @@ RegisterActions() {
     A.Define({ id: "Wait (ms)", icon: "⏳",
         presets: ["100 ms","250 ms","500 ms","1000 ms","2000 ms","3000 ms","5000 ms","10000 ms"],
         validate: ValidateCount,
-        run: (a, v) => RunSleep(LeadingInt(v, 1000)) })
+        run: (a, v) => DoWait(v) })
+    ; The value is a full command line ("cmd.exe /c ..."), so everything except
+    ; the built-in app names has to be confirmed when a profile is loaded.
     A.Define({ id: "Open Program", icon: "🚀", browse: "exe", presetsFn: ProgramPresets,
+        danger: (v) => !FriendlyApps().Has(Trim(v)),
         hint: "Pick from the list (common apps or running processes), paste a full path, or click 📂 to browse.  Full paths like C:\Program Files\...\app.exe work directly.",
         display: DisplayProgram,
         run: (a, v) => DoOpenProgram(v) })
     A.Define({ id: "Volume Up", icon: "🔊", presets: steps, validate: ValidateCount,
-        run: (a, v) => DoVolume("{Volume_Up}", LeadingInt(v, 2)) })
+        run: (a, v) => DoVolume("Up", v) })
     A.Define({ id: "Volume Down", icon: "🔉", presets: steps, validate: ValidateCount,
-        run: (a, v) => DoVolume("{Volume_Down}", LeadingInt(v, 2)) })
+        run: (a, v) => DoVolume("Down", v) })
     A.Define({ id: "Mute Toggle", icon: "🔇", auto: true, run: (a, v) => Send("{Volume_Mute}") })
     A.Define({ id: "Screenshot",  icon: "📸", auto: true, run: (a, v) => Send("{PrintScreen}") })
     A.Define({ id: "Lock PC",     icon: "🔒", auto: true, run: (a, v) => DllCall("LockWorkStation") })
@@ -282,17 +292,19 @@ RegisterActions() {
     A.Define({ id: "Var: From Clipboard", icon: "📋", expand: false,
         presets: ["clip", "text", "data", "result"],
         hint: "Format:  varname          e.g.  clip      Reads the current clipboard text into the variable at runtime.",
+        validate: ValidateVarName,
         display: (v, m) => "clipboard → $" v,
         run: (a, v) => DoVarFromClip(v) })
     A.Define({ id: "Var: Mouse Pos", icon: "🖱️", expand: false,
         presets: ["mx|my", "x|y", "posX|posY"],
         hint: "Format:  varX | varY          e.g.  mx | my      Stores the live mouse X and Y position into two separate variables.",
-        validate: (v) => ValidateVarFields(v, 2, "varX | varY"),
+        validate: ValidateMousePos,
         display: (v, m) => DisplayFields(v, 2, "${1} , ${2}"),
         run: (a, v) => DoVarMousePos(v) })
     A.Define({ id: "Var: Win Title", icon: "🪟", expand: false,
         presets: ["wtitle", "title", "wintitle"],
         hint: "Format:  varname          e.g.  wtitle      Reads the active window's title into the variable at runtime.",
+        validate: ValidateVarName,
         display: (v, m) => "win title → $" v,
         run: (a, v) => DoVarWinTitle(v) })
 
@@ -430,8 +442,22 @@ ValidateWaitColor(value) {
 ; name | f2 | ... with a non-empty variable name and at least `need` fields
 ValidateVarFields(value, need, format) {
     p := SplitFields(value, need)
-    return (p.Length >= need && VarName(p[1]) != "" && (need < 2 || p[2] != "")) ? ""
-        : "Use the format:  " format
+    if (p.Length < need || VarName(p[1]) = "" || (need >= 2 && p[2] = ""))
+        return "Use the format:  " format
+    return ValidateVarName(p[1])
+}
+
+; A name that $name can read back (e.g. "my-var" could be set but never read)
+ValidateVarName(name) {
+    return IsVarName(name) ? ""
+        : "Invalid variable name '" VarName(name) "'.  Use only letters (A-Z), digits and _."
+}
+
+; varX | varY — both fields are variable names
+ValidateMousePos(value) {
+    if (problem := ValidateVarFields(value, 2, "varX | varY"))
+        return problem
+    return ValidateVarName(SplitFields(value, 2)[2])
 }
 
 ; varname | operator | value | (newvalue or target)
@@ -439,6 +465,8 @@ ValidateCondition(value) {
     p := SplitFields(value, 4)
     if (p.Length < 4 || VarName(p[1]) = "" || p[4] = "")
         return "Use the format:  varname | operator | value | result"
+    if (problem := ValidateVarName(p[1]))
+        return problem
     return IsCompareOp(p[2]) ? "" : "Unknown operator '" p[2] "'.  Use  ==  !=  >  <  >=  <="
 }
 

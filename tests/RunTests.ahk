@@ -59,11 +59,14 @@ RunAllTests() {
     T.Eq(SafeInt("abc", 7), 7, "SafeInt fallback")
     T.Eq(SafeInt("", 3), 3, "SafeInt empty")
     T.Eq(SafeNum("1.5"), 1.5, "SafeNum float")
-    T.Eq(LeadingInt("3 ticks", 9), 3, "LeadingInt preset")
-    T.Eq(LeadingInt("2000 ms", 9), 2000, "LeadingInt ms")
-    T.Eq(LeadingInt("fast", 9), 9, "LeadingInt fallback")
     T.True(HasLeadingInt("250 ms"), "HasLeadingInt ok")
     T.False(HasLeadingInt("2s"), "HasLeadingInt rejects 2s")
+    T.Eq(ParseCount("3 ticks"), 3, "ParseCount preset")
+    T.Eq(ParseCount("250ms"), 250, "ParseCount without a space")
+    T.Eq(ParseCount(0), 0, "ParseCount zero")
+    T.Eq(ParseCount("2.0"), 2, "ParseCount computed variable")
+    for junk in ["", "$pause", "fast", "2s", "-5"]
+        T.Eq(ParseCount(junk), "", "ParseCount rejects <" junk ">")
     T.Eq(ParseSpeed("2x"), 2, "ParseSpeed 2x")
     T.Eq(ParseSpeed("0.25x"), 0.25, "ParseSpeed 0.25x")
     T.Eq(ParseSpeed("0x"), 1, "ParseSpeed guards zero")
@@ -213,6 +216,15 @@ RunAllTests() {
     T.Eq(Check("Repeat Key", "F5 | $n"), "", "repeat key with variable")
     T.True(Check("Repeat Key", "F5 | many") != "", "repeat count must be a number")
 
+    for bad in ["my-var", "my var", "zähler"] {
+        T.True(Check("Var: Set", bad " | 0") != "", "var set rejects name <" bad ">")
+        T.True(Check("Var: From Clipboard", bad) != "", "from clipboard rejects name <" bad ">")
+        T.True(Check("Var: Win Title", bad) != "", "win title rejects name <" bad ">")
+        T.True(Check("Var: Mouse Pos", "mx | " bad) != "", "mouse pos rejects second name <" bad ">")
+        T.True(Check("Jump If", bad " | < | 10 | loop") != "", "jump if rejects name <" bad ">")
+    }
+    T.Eq(Check("Var: Set", "$my_var2 | 0"), "", "valid name, leading $ tolerated")
+
     ; ---------------------------------------------------------------------
     T.group := "profile"
     list := [
@@ -270,6 +282,21 @@ RunAllTests() {
 
     T.Eq(DescribeRiskyActions([NewAction("Press Key", "F5")]), "", "harmless profile has no warning")
     T.True(InStr(DescribeRiskyActions(list), "Row 5") > 0, "risky rows are listed")
+    T.Eq(DescribeRiskyActions([NewAction("Open Program", "Notepad")]), "", "built-in app names need no warning")
+    for value in ["cmd.exe /c del x", "C:\Tools\app.exe", "$cmd"]
+        T.True(DescribeRiskyActions([NewAction("Open Program", value)]) != "", "Open Program is risky: " value)
+
+    ; run settings count as unsaved changes
+    Stub.settings := Map("Repetitions", "1")
+    MarkSaved()
+    T.False(HasUnsavedChanges(), "clean after MarkSaved")
+    Stub.settings := Map("Repetitions", "5")
+    T.True(HasUnsavedChanges(), "changed setting is unsaved")
+    Stub.settings := Map("Repetitions", "1")
+    T.False(HasUnsavedChanges(), "changing it back is clean again")
+    Doc.dirty := true
+    T.True(HasUnsavedChanges(), "changed list is unsaved")
+    MarkSaved()
 
     ; ---------------------------------------------------------------------
     T.group := "flow"
@@ -331,4 +358,33 @@ RunAllTests() {
     started := A_TickCount
     T.False(RunSleep(5000), "RunSleep returns false once stopped")
     T.True(A_TickCount - started < 1500, "Stop interrupts a long sleep")
+
+    ; Values that turn out unusable at run time are skipped and reported
+    RunState.active := true, RunState.vars.Clear()
+    for id, value in Map("Wait (ms)", "$nope", "Scroll Up", "$nope", "Scroll Down", "$nope", "Volume Up", "$nope",
+            "Volume Down", "$nope", "Repeat Key", "F5 | $nope", "Wait for Color", "5 5 | FF0000 | 1 1 | ANY | $nope") {
+        Stub.warnings := []
+        started := A_TickCount
+        DoAction(NewAction(id, value))
+        T.Eq(Stub.warnings.Length, 1, id " reports an unset variable")
+        T.True(A_TickCount - started < 500, id " is skipped, not run with a default")
+    }
+
+    ; An unreadable image is reported
+    badImage := A_Temp "\keyflow_test_bad.png"
+    try FileDelete(badImage)
+    FileAppend("not an image", badImage)
+    Stub.warnings := []
+    DoFindImage(badImage)
+    T.Eq(Stub.warnings.Length, 1, "Find Image reports an unreadable image")
+    FileDelete(badImage)
+
+    ; Paused time does not use up the Wait for Color timeout. The position is far
+    ; off-screen, so the color never matches: 300 ms timeout + ~600 ms pause.
+    ; (If the pause counted, the wait would end at ~750 ms.)
+    SetTimer(() => RunState.paused := true, -100)
+    SetTimer(() => RunState.paused := false, -700)
+    started := A_TickCount
+    DoWaitForColor("-30000 -30000 | 123456 | 1 1 | ANY | 300 | continue")
+    T.True(A_TickCount - started >= 810, "pause extends the Wait for Color timeout (" (A_TickCount - started) " ms)")
 }
